@@ -4,7 +4,7 @@
 
 A computer vision project by **Taygen Burgess** exploring real-time tennis ball detection and automated camera tracking using Python and OpenCV.
 
-The long-term goal is to develop a motorised pan-and-tilt camera that follows the ball during a tennis rally from a single position beside the court. The current implementation is an initial proof of concept for detecting a tennis ball in a static image.
+The long-term goal is to develop a motorised pan-and-tilt camera that follows the ball during a tennis rally from a single position beside the court. The current implementation detects a tennis ball in static images and includes a frame-by-frame video tracking prototype.
 
 ## Ball detection
 
@@ -46,15 +46,35 @@ python -m pip install opencv-python
 python BallDetection.py
 ```
 
-Run the script from the repository root. On case-sensitive operating systems, update the image path in `BallDetection.py` from `images/sampleimage.jfif` to `Images/sampleimage.jfif` to match the directory name.
+The sample image is loaded from `Images/sampleimage.jfif` relative to the script.
 
 Press any key to close each set of image windows.
+
+## Video tracking
+
+`VideoTracking.py` imports the existing `BallDetection()` function and applies it to each frame. It displays the current ball centre in pixel coordinates, a trail of the last 30 frames and the binary mask. Missing detections break the trail.
+
+```bash
+# Default webcam
+python VideoTracking.py
+
+# External webcam (if camera index 0 is the built-in camera)
+python VideoTracking.py 1
+
+# Saved footage
+python VideoTracking.py path/to/video.mp4
+```
+
+Press **Q** or **Escape** to stop. For a webcam, the script requests 1920 × 1080 at 30 FPS; the actual capture mode depends on the camera and driver.
+
+This is a frame-by-frame colour detection baseline, not yet a predictive tracker. The prototype needs testing with actual webcam and tennis footage.
 
 ## Development roadmap
 
 - [x] Static image loading and HSV-based ball detection
 - [x] Binary mask, contour extraction and ball localisation
-- [ ] Live video capture using a Logitech C920 USB webcam
+- [x] Webcam capture and frame-by-frame tracking implementation
+- [ ] Validate live tracking using a Logitech C920 USB webcam
 - [ ] Temporal tracking and filtering to reject false detections
 - [ ] Motion prediction to compensate for processing and actuator latency
 - [ ] Pan-and-tilt mechanism design and motor control

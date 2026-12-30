@@ -1,8 +1,9 @@
 import cv2
+from pathlib import Path
 
 def Main():
     #Load an image
-    org_img = cv2.imread("images/sampleimage.jfif")
+    org_img = cv2.imread(str(Path(__file__).resolve().parent / "Images" / "sampleimage.jfif"))
 
     if org_img is None:
         print("Could not load image. Check the file path.")
@@ -19,7 +20,8 @@ def Main():
         cv2.waitKey(0)  #Press any key to close
         cv2.destroyAllWindows()
 
-def BallDetection(org_img):
+def BallDetection(org_img, return_position=False):
+    #Optionally return the ball centre for video tracking
     #Convert BGR to HSV
     hsv_img = cv2.cvtColor(org_img, cv2.COLOR_BGR2HSV)
     #Create a binary mask for the tennis ball
@@ -27,9 +29,14 @@ def BallDetection(org_img):
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     #Draw circles around detected balls
+    ball_position = None
     if blobs:
         (bx, by), brad = cv2.minEnclosingCircle(max(blobs, key=cv2.contourArea))
-        cv2.circle(org_img, (int(bx), int(by)), int(brad), (255, 120, 0), 3)
+        ball_position = (int(bx), int(by))
+        cv2.circle(org_img, ball_position, int(brad), (255, 120, 0), 3)
+    if return_position:
+        return org_img, hsv_img, binary_mask, ball_position
     return org_img, hsv_img, binary_mask
 
-Main()
+if __name__ == "__main__":
+    Main()
