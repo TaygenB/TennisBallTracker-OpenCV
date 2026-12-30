@@ -1,5 +1,7 @@
 # Tennis Ball Tracker — OpenCV
 
+[Engineering portfolio](https://taygenb.github.io/Portfolio/) · [LinkedIn](https://www.linkedin.com/in/taygen-burgess/)
+
 A computer vision project by **Taygen Burgess** exploring real-time tennis ball detection and automated camera tracking using Python and OpenCV.
 
 The long-term goal is to develop a motorised pan-and-tilt camera that follows the ball during a tennis rally from a single position beside the court. The current implementation is an initial proof of concept for detecting a tennis ball in a static image.
@@ -65,7 +67,3 @@ Colour thresholding provides a lightweight baseline, but similar-coloured object
 Future development will evaluate detection reliability, processing latency and camera tracking accuracy before progressing to a physical camera mount. The initial hardware platform will use an existing laptop and Logitech C920 webcam.
 
 ---
-
-**Taygen Burgess** · Mechatronics Engineering, University of Canterbury
-
-[Engineering portfolio](https://taygenb.github.io/Portfolio/) · [LinkedIn](https://www.linkedin.com/in/taygen-burgess/)
