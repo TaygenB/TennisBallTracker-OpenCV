@@ -8,7 +8,7 @@ REAR_CAM = 0
 FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 
-def Main(source=REAR_CAM):
+def Main(source=VIDEO_FILE):
     #Open the webcam or a saved video
     cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
@@ -54,8 +54,25 @@ def Main(source=REAR_CAM):
             cv2.putText(frame, status, (15, 30),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
 
-            cv2.imshow("Tennis Ball Tracking", frame)
-            cv2.imshow("Binary Mask", binary_mask)
+            if isinstance(source, str):
+                scale = 0.5
+
+                display_frame = cv2.resize(
+                    frame, None, fx=scale, fy=scale,
+                    interpolation=cv2.INTER_AREA
+                )
+
+                display_mask = cv2.resize(
+                    binary_mask, None, fx=scale, fy=scale,
+                    interpolation=cv2.INTER_NEAREST
+                )
+
+            else:
+                display_frame = frame
+                display_mask = binary_mask
+
+            cv2.imshow("Tennis Ball Tracking", display_frame)
+            cv2.imshow("Binary Mask", display_mask)
 
             #Press Q or Escape to stop tracking
             if (cv2.waitKey(1) & 0xFF) in (ord("q"), 27):

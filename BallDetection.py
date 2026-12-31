@@ -4,7 +4,7 @@ import numpy as np
 
 h_lower = 28
 s_lower = 100
-v_lower = 50
+v_lower = 80
 
 h_upper = 65
 s_upper = 255
@@ -38,14 +38,14 @@ def BallDetection(org_img, return_position=False):
     #Optionally return the ball centre for video tracking
 
     #Blur image to reduce noise
-    blur_img = cv2.GaussianBlur(org_img, (5, 5), 0)
+    blur_img = cv2.GaussianBlur(org_img, (3, 3), 0)
     #Convert BGR to HSV
     hsv_img = cv2.cvtColor(blur_img, cv2.COLOR_BGR2HSV)
     #Create a binary mask for the tennis ball
     binary_mask = cv2.inRange(hsv_img, HSV_LOWER, HSV_UPPER)
     #Apply morphological operations to clean up the mask
-    kernel_open = np.ones((7, 7), np.uint8)
-    kernel_close = np.ones((15, 15), np.uint8)
+    kernel_open = np.ones((3, 3), np.uint8)
+    kernel_close = np.ones((5, 5), np.uint8)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel_open)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel_close)
     #Find contours in the binary mask
@@ -53,26 +53,27 @@ def BallDetection(org_img, return_position=False):
 
     #Filter blobs for minimum size and circularity
     valid_balls = []
+
     for cnt in blobs:
         area = cv2.contourArea(cnt)
-        if area < 500:  #Ignore tiny noise speckles
-            continue
-
-        hull = cv2.convexHull(cnt)
-        hull_area = cv2.contourArea(hull)
         peri = cv2.arcLength(cnt, True)
-        if peri == 0 or hull_area == 0:  #Avoid division by zero
+
+        if area < 250 or peri == 0:
             continue
 
-        #Circularity + Fill Ratio (how well the blob fills its enclosing circle)
-        circularity = 4 * np.pi * (area / (peri * peri))
         (bx, by), brad = cv2.minEnclosingCircle(cnt)
-        circle_area = np.pi * (brad ** 2)
-        fill_ratio = area / circle_area if circle_area > 0 else 0
 
-        # A real ball fills >65% of its enclosing circle; jagged leaves/grass fail this
-        if circularity > 0.68 and fill_ratio > 0.65 and brad > 16:
-            valid_balls.append(cnt)
+        if brad < 4:
+            continue
+
+        circularity = 4 * np.pi * area / peri**2
+        fill_ratio = area / (np.pi * brad**2)
+
+        if circularity > 0.45 and fill_ratio > 0.65:
+
+            #Score candidates based on their geometry
+            score = 0.6 * circularity + 0.4 * fill_ratio
+            valid_balls.append((score, cnt))
 
     #Calculate frame center and draw crosshair
     h, w = org_img.shape[:2]
@@ -83,8 +84,8 @@ def BallDetection(org_img, return_position=False):
     #Draw circles around detected balls
     ball_position = None
     if valid_balls:
-        largest_ball = max(valid_balls, key=cv2.contourArea)
-        (bx, by), brad = cv2.minEnclosingCircle(largest_ball)
+        best_ball = max(valid_balls, key=lambda item: item[0])[1]
+        (bx, by), brad = cv2.minEnclosingCircle(best_ball)
         ball_position = (int(bx), int(by))
         cv2.circle(org_img, ball_position, int(brad), (255, 120, 0), 3)
 
