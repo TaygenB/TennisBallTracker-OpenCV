@@ -24,8 +24,10 @@ def BallDetection(org_img, return_position=False):
     #Optionally return the ball centre for video tracking
     #Convert BGR to HSV
     hsv_img = cv2.cvtColor(org_img, cv2.COLOR_BGR2HSV)
+    #Blur image to reduce noise
+    blur_img = cv2.GaussianBlur(hsv_img, (5, 5), 0)
     #Create a binary mask for the tennis ball
-    binary_mask = cv2.inRange(hsv_img, (25, 80, 50), (65, 255, 255))
+    binary_mask = cv2.inRange(blur_img, (25, 80, 50), (65, 255, 255))
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     #Draw circles around detected balls

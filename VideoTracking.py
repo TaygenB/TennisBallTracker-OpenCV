@@ -4,19 +4,23 @@ from collections import deque
 import cv2
 from BallDetection import BallDetection
 
+REAR_CAM = 0
+FRONT_CAM = 1
+VIDEO_FILE = "Images/test.mp4"
 
-def Main(source=0):
+
+def Main(source=REAR_CAM):
     #Open the webcam or a saved video
-    cap = cv2.VideoCapture(source)
+    cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
         if not cap.isOpened():
             print("Could not open video source. Check the camera index or file path.")
             return
 
-        #Request 1080p at 30 FPS for webcam capture
+        #Request 720p at 30 FPS for webcam capture
         if isinstance(source, int):
-            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
-            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+            cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
             cap.set(cv2.CAP_PROP_FPS, 30)
 
         #Store the most recent detected ball positions
@@ -43,7 +47,7 @@ def Main(source=0):
             #Display the current position when the ball is detected
             if position is not None:
                 bx, by = position
-                cv2.circle(frame, position, 4, (0, 0, 255), -1)
+                cv2.drawMarker(frame, position, (0, 0, 255), cv2.MARKER_CROSS, 8, 2)
                 status = f"Ball position: ({bx}, {by}) px"
             else:
                 status = "Ball not detected"
@@ -64,8 +68,12 @@ def Main(source=0):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Track a tennis ball in video.")
-    parser.add_argument("source", nargs="?", default="0",
+    parser.add_argument("source", nargs="?", default=None,
                         help="Camera index (0, 1, ...) or path to a video file")
     args = parser.parse_args()
-    source = int(args.source) if args.source.isdecimal() else args.source
-    Main(source)
+
+    if args.source is not None:
+        source = int(args.source) if args.source.isdecimal() else args.source
+        Main(source)
+    else:
+        Main()
