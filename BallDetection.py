@@ -1,5 +1,6 @@
 import cv2
 from pathlib import Path
+import numpy as np
 
 def Main():
     #Load an image
@@ -22,14 +23,20 @@ def Main():
 
 def BallDetection(org_img, return_position=False):
     #Optionally return the ball centre for video tracking
-    #Convert BGR to HSV
-    hsv_img = cv2.cvtColor(org_img, cv2.COLOR_BGR2HSV)
+
     #Blur image to reduce noise
-    blur_img = cv2.GaussianBlur(hsv_img, (5, 5), 0)
+    blur_img = cv2.GaussianBlur(org_img, (7, 7), 0)
+    #Convert BGR to HSV
+    hsv_img = cv2.cvtColor(blur_img, cv2.COLOR_BGR2HSV)
     #Create a binary mask for the tennis ball
-    binary_mask = cv2.inRange(blur_img, (25, 80, 50), (65, 255, 255))
+    binary_mask = cv2.inRange(hsv_img, (28, 80, 50), (65, 255, 255))
+    #Apply morphological operations to clean up the mask
+    kernel = np.ones((5, 5), np.uint8)
+    binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel)
+    binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel)
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
     #Draw circles around detected balls
     ball_position = None
     if blobs:
