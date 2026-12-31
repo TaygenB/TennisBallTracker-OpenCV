@@ -54,7 +54,7 @@ python VideoTracking.py 1
 python VideoTracking.py "path/to/video.mp4"
 ```
 
-Camera numbering depends on the device. Press **Q** or **Esc** to stop video tracking. The script requests 1920 × 1080 at 30 FPS for a webcam; the actual capture mode depends on the device.
+Camera numbering depends on the device. Press **Q** or **Esc** to stop video tracking. The script requests 1280 × 720 at 60 FPS for a webcam; the actual capture mode depends on the device.
 
 ## Repository structure
 
