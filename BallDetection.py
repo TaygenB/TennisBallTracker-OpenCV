@@ -2,6 +2,18 @@ import cv2
 from pathlib import Path
 import numpy as np
 
+h_lower = 28
+s_lower = 100
+v_lower = 50
+
+h_upper = 65
+s_upper = 255
+v_upper = 255
+
+HSV_LOWER = np.array([h_lower, s_lower, v_lower])
+HSV_UPPER = np.array([h_upper, s_upper, v_upper])
+
+
 def Main():
     #Load an image
     org_img = cv2.imread(str(Path(__file__).resolve().parent / "Images" / "sampleimage.jfif"))
@@ -29,7 +41,7 @@ def BallDetection(org_img, return_position=False):
     #Convert BGR to HSV
     hsv_img = cv2.cvtColor(blur_img, cv2.COLOR_BGR2HSV)
     #Create a binary mask for the tennis ball
-    binary_mask = cv2.inRange(hsv_img, (28, 80, 50), (65, 255, 255))
+    binary_mask = cv2.inRange(hsv_img, HSV_LOWER, HSV_UPPER)
     #Apply morphological operations to clean up the mask
     kernel = np.ones((5, 5), np.uint8)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel)

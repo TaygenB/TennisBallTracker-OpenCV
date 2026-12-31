@@ -8,8 +8,7 @@ REAR_CAM = 0
 FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 
-
-def Main(source=VIDEO_FILE):
+def Main(source=REAR_CAM):
     #Open the webcam or a saved video
     cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
