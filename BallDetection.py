@@ -37,12 +37,28 @@ def BallDetection(org_img, return_position=False):
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-    #Draw circles around detected balls
+    #Filter blobs for minimum size and circularity
+    valid_balls = []
+    for cnt in blobs:
+        area = cv2.contourArea(cnt)
+        if area < 300:  #Ignore tiny noise speckles
+            continue
+        
+        peri = cv2.arcLength(cnt, True)
+        if peri > 0:
+            circularity = 4 * np.pi * (area / (peri * peri))
+            if circularity > 0.70:  #1.0 = perfect circle; 0.70 handles slight motion blur/shadows
+                valid_balls.append(cnt)
+
+    # Draw circles around detected balls
     ball_position = None
-    if blobs:
-        (bx, by), brad = cv2.minEnclosingCircle(max(blobs, key=cv2.contourArea))
-        ball_position = (int(bx), int(by))
-        cv2.circle(org_img, ball_position, int(brad), (255, 120, 0), 3)
+    if valid_balls:
+        largest_ball = max(valid_balls, key=cv2.contourArea)
+        (bx, by), brad = cv2.minEnclosingCircle(largest_ball)
+        if brad > 10:  #Optional minimum radius guard
+            ball_position = (int(bx), int(by))
+            cv2.circle(org_img, ball_position, int(brad), (255, 120, 0), 3)
+
     if return_position:
         return org_img, hsv_img, binary_mask, ball_position
     return org_img, hsv_img, binary_mask
