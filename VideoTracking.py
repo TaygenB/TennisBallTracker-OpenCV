@@ -1,10 +1,8 @@
-import argparse
-from collections import deque
-
 import cv2
-from BallDetection import DetectBall, DrawDetection
-
+import argparse
 import numpy as np
+from collections import deque
+from BallDetection import DetectBall, DrawDetection
 
 REAR_CAM = 0
 FRONT_CAM = 1

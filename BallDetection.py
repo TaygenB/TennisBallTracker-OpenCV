@@ -18,7 +18,7 @@ KERNEL_CLOSE = np.ones((3, 3), np.uint8)
 OPENCL_MIN_PIXELS = 320 * 240  #Small ROIs are usually cheaper on the CPU.
 
 def Main():
-    #Load an image
+    #Load an image for testing the ball detection algorithm.
     org_img = cv2.imread(str(Path(__file__).resolve().parent / "Images" / "sampleimage.jfif"))
 
     if org_img is None:
