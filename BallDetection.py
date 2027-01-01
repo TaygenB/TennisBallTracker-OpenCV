@@ -14,6 +14,8 @@ HSV_LOWER = np.array([h_lower, s_lower, v_lower])
 HSV_UPPER = np.array([h_upper, s_upper, v_upper])
 
 CROSS_COLOUR = (250, 250, 250)  #White crosshair
+KERNEL_CLOSE = np.ones((3, 3), np.uint8)
+OPENCL_MIN_PIXELS = 320 * 240  #Small ROIs are usually cheaper on the CPU.
 
 def Main():
     #Load an image
@@ -44,18 +46,34 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
         return org_img, hsv_img, binary_mask, ball_position
     return org_img, hsv_img, binary_mask
 
-def DetectBall(org_img, video_tracking=False, predicted_position=None, motion_mask=None, search_radius=80):
+def SegmentBall(org_img, use_opencl=False, include_hsv=True):
+    #Keep the blur, colour conversion, threshold and closing on one backend.
+    def segment(image):
+        blurred = cv2.GaussianBlur(image, (3, 3), 0)
+        hsv = cv2.cvtColor(blurred, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, HSV_LOWER, HSV_UPPER)
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, KERNEL_CLOSE)
+        return hsv, mask
+
+    if (use_opencl and cv2.ocl.useOpenCL()
+            and org_img.shape[0] * org_img.shape[1] >= OPENCL_MIN_PIXELS):
+        try:
+            hsv, mask = segment(cv2.UMat(org_img))
+            #Only download the binary mask for contour analysis in video mode.
+            return (hsv.get() if include_hsv else None), mask.get()
+        except cv2.error:
+            #Disable OpenCL for this run if the device/runtime fails.
+            cv2.ocl.setUseOpenCL(False)
+            print("OpenCL processing failed; continuing on CPU.")
+
+    hsv, mask = segment(org_img)
+    return (hsv if include_hsv else None), mask
+
+def DetectBall(org_img, video_tracking=False, predicted_position=None, motion_mask=None,
+               search_radius=80, use_opencl=False, include_hsv=True):
     #Detect the ball without modifying the source frame.
 
-    #Blur image to reduce noise
-    blur_img = cv2.GaussianBlur(org_img, (3, 3), 0)
-    #Convert BGR to HSV
-    hsv_img = cv2.cvtColor(blur_img, cv2.COLOR_BGR2HSV)
-    #Create a binary mask for the tennis ball
-    binary_mask = cv2.inRange(hsv_img, HSV_LOWER, HSV_UPPER)
-    #Apply morphological operations to clean up the mask
-    kernel_close = np.ones((3, 3), np.uint8)
-    binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel_close)
+    hsv_img, binary_mask = SegmentBall(org_img, use_opencl, include_hsv)
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
