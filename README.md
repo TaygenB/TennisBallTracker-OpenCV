@@ -127,30 +127,6 @@ This provides image-plane feedback for a future closed-loop pan-and-tilt control
 
 ## Getting started
 
-Install Python dependencies:
-
-```bash
-python -m pip install opencv-python numpy
-```
-
-Run the included sample image:
-
-```bash
-python BallDetection.py
-```
-
-Run the video tracker:
-
-```bash
-# Default camera (index 0), or select another camera
-python VideoTracking.py
-python VideoTracking.py 1
-
-# Included test clip or another prerecorded video
-python VideoTracking.py "Images/Test.mp4"
-python VideoTracking.py "path/to/video.mp4"
-```
-
 Webcam capture uses the Windows DirectShow (DSHOW) backend for compatibility with camera devices; prerecorded video uses OpenCV's automatically selected backend. The script requests 1280 × 720 at 30 FPS for webcams; the actual negotiated mode and camera numbering depend on the device and its driver. Press **Q** or **Esc** to exit.
 
 ### Performance comparison options
@@ -170,15 +146,6 @@ python VideoTracking.py 0 --no-roi --no-opencl
 ```
 
 The same options can be used with prerecorded videos. OpenCL is enabled when supported by the runtime; enabling it does not guarantee that every operation runs on a GPU or that processing is faster.
-
-## Repository structure
-
-| File or folder | Purpose |
-| --- | --- |
-| `BallDetection.py` | Colour segmentation, contour filtering and scoring, detection and rendering, still-image demonstration |
-| `VideoTracking.py` | Video capture, motion compensation, prediction, track acquisition, adaptive ROI and trajectory visualisation |
-| `Images/` | Sample image and test video (`Test.mp4`) |
-| `Examples/` | Detection and video-tracking illustrations |
 
 ## Testing and limitations
 
