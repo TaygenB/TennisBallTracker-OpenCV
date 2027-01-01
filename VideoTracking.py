@@ -9,6 +9,7 @@ import numpy as np
 REAR_CAM = 0
 FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
+MOTION_SCALE = 0.3
 
 def Main(source=VIDEO_FILE):
     #Open the webcam or a saved video
@@ -31,6 +32,7 @@ def Main(source=VIDEO_FILE):
         missed_frames = 0
 
         previous_gray = None
+        previous_small = None
         confirmation_count = 0
         candidate_position = None
 
@@ -52,8 +54,12 @@ def Main(source=VIDEO_FILE):
                 )
 
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            motion_mask = GetMotionMask(previous_gray, gray)
+            gray_small = cv2.resize(
+                gray, None, fx=MOTION_SCALE, fy=MOTION_SCALE
+            )
+            motion_mask = GetMotionMask(previous_gray, gray, previous_small, gray_small)
             previous_gray = gray
+            previous_small = gray_small
             search_radius = min(80 + missed_frames * 70, 270)
             #Reuse the existing ball detection algorithm
             raw_frame = frame
@@ -167,20 +173,22 @@ def Main(source=VIDEO_FILE):
         cap.release()
         cv2.destroyAllWindows()
 
-def GetMotionMask(previous_gray, gray):
+def GetMotionMask(previous_gray, gray, previous_small=None, gray_small=None):
 
     if previous_gray is None:
         return None
 
     #Estimate camera motion at a smaller resolution to reduce processing cost.
-    scale = 0.3
+    scale = MOTION_SCALE
 
-    old = cv2.resize(
-        previous_gray, None, fx=scale, fy=scale
-    )
-    new = cv2.resize(
-        gray, None, fx=scale, fy=scale
-    )
+    #Reuse the cached images; direct callers can still omit them.
+    old = previous_small
+    if old is None:
+        old = cv2.resize(previous_gray, None, fx=scale, fy=scale)
+
+    new = gray_small
+    if new is None:
+        new = cv2.resize(gray, None, fx=scale, fy=scale)
 
     points = cv2.goodFeaturesToTrack(
         old, 150, 0.01, 8
