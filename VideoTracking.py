@@ -172,7 +172,8 @@ def GetMotionMask(previous_gray, gray):
     if previous_gray is None:
         return None
 
-    scale = 0.4
+    #Estimate camera motion at a smaller resolution to reduce processing cost.
+    scale = 0.3
 
     old = cv2.resize(
         previous_gray, None, fx=scale, fy=scale
@@ -182,7 +183,7 @@ def GetMotionMask(previous_gray, gray):
     )
 
     points = cv2.goodFeaturesToTrack(
-        old, 300, 0.01, 8
+        old, 150, 0.01, 8
     )
 
     if points is None:
