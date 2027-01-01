@@ -52,7 +52,7 @@ def Main(source=VIDEO_FILE):
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             motion_mask = GetMotionMask(previous_gray, gray)
             previous_gray = gray
-            search_radius = 80 + missed_frames * 70
+            search_radius = min(80 + missed_frames * 70, 270)
             #Reuse the existing ball detection algorithm
             frame, _, binary_mask, position = BallDetection(
                 frame.copy(),

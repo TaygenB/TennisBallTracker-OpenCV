@@ -2,7 +2,7 @@ import cv2
 from pathlib import Path
 import numpy as np
 
-h_lower = 30
+h_lower = 28
 s_lower = 110
 v_lower = 75
 
@@ -67,7 +67,21 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
         circularity = 4 * np.pi * area / peri**2
         fill_ratio = area / (np.pi * brad**2)
 
-        if circularity > 0.3 and fill_ratio > 0.3:
+        min_circularity = 0.3
+        min_fill_ratio = 0.3
+
+        if predicted_position is not None:
+
+            distance = np.hypot(
+                bx - predicted_position[0],
+                by - predicted_position[1]
+            )
+
+            if distance < 30:
+                min_circularity = 0.2
+                min_fill_ratio = 0.2
+
+        if circularity > min_circularity and fill_ratio > min_fill_ratio:
 
             motion_score = 0
             if motion_mask is not None:
@@ -95,7 +109,7 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
                         by - predicted_position[1]
                     )
 
-                    if distance > 25:
+                    if distance > 30: #Ignore blobs that are far from the predicted position
                         continue
             
             #Score candidates based on their geometry
