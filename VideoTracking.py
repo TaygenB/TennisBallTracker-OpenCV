@@ -27,7 +27,7 @@ def Main(source=VIDEO_FILE, use_roi=True, use_opencl=True):
         if isinstance(source, int):
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-            cap.set(cv2.CAP_PROP_FPS, 60)
+            cap.set(cv2.CAP_PROP_FPS, 30)
 
         #Store the most recent detected ball positions
         positions = deque(maxlen=30)
@@ -218,7 +218,10 @@ def DetectInROI(frame, predicted_position, motion_mask, search_radius,
     #Retry at full resolution if the ROI has no detection or the selected
     #contour may have been clipped by an artificial crop boundary.
     if position is None:
-        return detect_full_frame()
+        binary_mask = np.zeros((h, w), dtype=np.uint8)
+        binary_mask[y1:y2, x1:x2] = roi_mask
+
+        return binary_mask, None, None
 
     bx, by = position
     edge_margin = radius + 3
