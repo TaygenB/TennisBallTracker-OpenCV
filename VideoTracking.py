@@ -2,7 +2,7 @@ import argparse
 from collections import deque
 
 import cv2
-from BallDetection import BallDetection
+from BallDetection import DetectBall, DrawDetection
 
 import numpy as np
 
@@ -62,10 +62,9 @@ def Main(source=VIDEO_FILE):
             previous_small = gray_small
             search_radius = min(80 + missed_frames * 70, 270)
             #Reuse the existing ball detection algorithm
-            raw_frame = frame
-            frame, _, binary_mask, position = BallDetection(
-                frame.copy(),
-                return_position=True,
+            _, binary_mask, position, radius = DetectBall(
+                frame,
+                video_tracking=True,
                 predicted_position=predicted_position,
                 motion_mask=motion_mask,
                 search_radius=search_radius
@@ -94,13 +93,14 @@ def Main(source=VIDEO_FILE):
                     candidate_position = None
                     position = None
 
-                if position is None:
-                    #Do not display an unconfirmed candidate as a detected ball.
-                    frame = raw_frame.copy()
-                    h, w = frame.shape[:2]
-                    centre = (w // 2, h // 2)
-                    cv2.drawMarker(frame, centre, (250, 250, 250),
-                                   cv2.MARKER_CROSS, 40, 2)
+            #Draw only accepted detections on the original capture frame.
+            if last_position is None and position is None:
+                h, w = frame.shape[:2]
+                centre = (w // 2, h // 2)
+                cv2.drawMarker(frame, centre, (250, 250, 250),
+                               cv2.MARKER_CROSS, 40, 2)
+            else:
+                DrawDetection(frame, position, radius)
 
             # Update position and velocity
             if position is not None:
