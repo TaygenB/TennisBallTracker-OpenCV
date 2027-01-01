@@ -35,7 +35,17 @@ def Main():
         cv2.destroyAllWindows()
 
 def BallDetection(org_img, return_position=False, predicted_position=None, motion_mask=None, search_radius=80):
-    #Optionally return the ball centre for video tracking
+    #Keep the original annotated-image interface for still images and existing callers.
+    hsv_img, binary_mask, ball_position, radius = DetectBall(
+        org_img, return_position, predicted_position, motion_mask, search_radius
+    )
+    DrawDetection(org_img, ball_position, radius)
+    if return_position:
+        return org_img, hsv_img, binary_mask, ball_position
+    return org_img, hsv_img, binary_mask
+
+def DetectBall(org_img, video_tracking=False, predicted_position=None, motion_mask=None, search_radius=80):
+    #Detect the ball without modifying the source frame.
 
     #Blur image to reduce noise
     blur_img = cv2.GaussianBlur(org_img, (3, 3), 0)
@@ -53,7 +63,7 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
     valid_balls = []
 
     #Require stronger evidence when first acquiring a ball in video.
-    searching = return_position and predicted_position is None
+    searching = video_tracking and predicted_position is None
     min_area = 40 if searching else 10
     min_radius = 4 if searching else 2
     min_motion = 0.30 if searching else 0.15
@@ -135,19 +145,25 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
 
             valid_balls.append((score, cnt))
 
-    #Calculate frame center and draw crosshair
+    ball_position = None
+    radius = None
+    if valid_balls:
+        best_ball = max(valid_balls, key=lambda item: item[0])[1]
+        (bx, by), brad = cv2.minEnclosingCircle(best_ball)
+        ball_position = (int(bx), int(by))
+        radius = int(brad)
+
+    return hsv_img, binary_mask, ball_position, radius
+
+def DrawDetection(org_img, ball_position, radius):
+    #Draw overlays only after the caller has accepted the detection.
     h, w = org_img.shape[:2]
     cx, cy = w // 2, h // 2
     cross_size = 20
     cross_colour = CROSS_COLOUR
 
-    #Draw circles around detected balls
-    ball_position = None
-    if valid_balls:
-        best_ball = max(valid_balls, key=lambda item: item[0])[1]
-        (bx, by), brad = cv2.minEnclosingCircle(best_ball)
-        ball_position = (int(bx), int(by))
-        cv2.circle(org_img, ball_position, int(brad), (255, 120, 0), 3)
+    if ball_position is not None:
+        cv2.circle(org_img, ball_position, radius, (255, 120, 0), 3)
 
         #Draw line from center crosshair to ball center
         cv2.line(org_img, (cx, cy), ball_position, (0, 165, 255), 2)
@@ -166,10 +182,6 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
     cv2.line(org_img, (cx - cross_size, cy), (cx + cross_size, cy), cross_colour, 2)
     cv2.line(org_img, (cx, cy - cross_size), (cx, cy + cross_size), cross_colour, 2)
     cv2.circle(org_img, (cx, cy), 3, cross_colour, -1)
-
-    if return_position:
-        return org_img, hsv_img, binary_mask, ball_position
-    return org_img, hsv_img, binary_mask
 
 if __name__ == "__main__":
     Main()
