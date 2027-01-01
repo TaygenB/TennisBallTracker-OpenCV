@@ -11,7 +11,11 @@ FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 MOTION_SCALE = 0.3
 
-def Main(source=VIDEO_FILE, use_roi=True):
+def Main(source=VIDEO_FILE, use_roi=True, use_opencl=True):
+    #OpenCL is optional; unsupported devices continue on the CPU.
+    cv2.ocl.setUseOpenCL(bool(use_opencl and cv2.ocl.haveOpenCL()))
+    if use_opencl and cv2.ocl.useOpenCL():
+        print("OpenCL enabled for large detection regions.")
     #Open the webcam or a saved video
     cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
@@ -65,7 +69,7 @@ def Main(source=VIDEO_FILE, use_roi=True):
             #Reuse the existing ball detection algorithm
             binary_mask, position, radius = DetectInROI(
                 frame, predicted_position, motion_mask, search_radius,
-                last_radius=last_radius, use_roi=use_roi
+                last_radius=last_radius, use_roi=use_roi, use_opencl=use_opencl
             )
 
             #Confirm a moving candidate over three consecutive frames before tracking.
@@ -174,14 +178,15 @@ def Main(source=VIDEO_FILE, use_roi=True):
         cv2.destroyAllWindows()
 
 def DetectInROI(frame, predicted_position, motion_mask, search_radius,
-                last_radius=None, use_roi=True):
+                last_radius=None, use_roi=True, use_opencl=True):
     #Keep camera alignment full-frame; crop only the ball detector.
     h, w = frame.shape[:2]
 
     def detect_full_frame():
         _, mask, position, radius = DetectBall(
             frame, video_tracking=True, predicted_position=predicted_position,
-            motion_mask=motion_mask, search_radius=search_radius
+            motion_mask=motion_mask, search_radius=search_radius,
+            use_opencl=use_opencl, include_hsv=False
         )
         return mask, position, radius
 
@@ -206,7 +211,8 @@ def DetectInROI(frame, predicted_position, motion_mask, search_radius,
 
     _, roi_mask, position, radius = DetectBall(
         roi, video_tracking=True, predicted_position=local_prediction,
-        motion_mask=roi_motion, search_radius=search_radius
+        motion_mask=roi_motion, search_radius=search_radius,
+        use_opencl=use_opencl, include_hsv=False
     )
 
     #Retry at full resolution if the ROI has no detection or the selected
@@ -294,10 +300,12 @@ if __name__ == "__main__":
                         help="Camera index (0, 1, ...) or path to a video file")
     parser.add_argument("--no-roi", action="store_true",
                         help="Process the full frame for comparison.")
+    parser.add_argument("--no-opencl", action="store_true",
+                        help="Disable OpenCL and use the CPU.")
     args = parser.parse_args()
 
     if args.source is not None:
         source = int(args.source) if args.source.isdecimal() else args.source
-        Main(source, use_roi=not args.no_roi)
+        Main(source, use_roi=not args.no_roi, use_opencl=not args.no_opencl)
     else:
-        Main(use_roi=not args.no_roi)
+        Main(use_roi=not args.no_roi, use_opencl=not args.no_opencl)
