@@ -17,7 +17,10 @@ def Main(source=REAR_CAM, use_roi=True, use_opencl=True):
     if use_opencl and cv2.ocl.useOpenCL():
         print("OpenCL enabled for large detection regions.")
     #Open the webcam or a saved video
-    cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
+    if isinstance(source, int):
+        cap = cv2.VideoCapture(source, cv2.CAP_DSHOW)
+    else:
+        cap = cv2.VideoCapture(source)
     try:
         if not cap.isOpened():
             print("Could not open video source. Check the camera index or file path.")
