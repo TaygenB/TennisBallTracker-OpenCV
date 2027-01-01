@@ -52,16 +52,22 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
     #Filter blobs for minimum size and circularity
     valid_balls = []
 
+    #Require stronger evidence when first acquiring a ball in video.
+    searching = return_position and predicted_position is None
+    min_area = 40 if searching else 10
+    min_radius = 4 if searching else 2
+    min_motion = 0.30 if searching else 0.15
+
     for cnt in blobs:
         area = cv2.contourArea(cnt)
         peri = cv2.arcLength(cnt, True)
 
-        if area < 10 or peri == 0:
+        if area < min_area or peri == 0:
             continue
 
         (bx, by), brad = cv2.minEnclosingCircle(cnt)
 
-        if brad < 2:  #Ignore very small blobs
+        if brad < min_radius:  #Ignore very small blobs
             continue
 
         circularity = 4 * np.pi * area / peri**2
@@ -99,7 +105,7 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
                     region[contour_mask != 0]
                 )
 
-                if motion_score < 0.15:
+                if motion_score < min_motion:
 
                     if predicted_position is None:
                         continue
@@ -129,11 +135,14 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
 
                 proximity_score = 1 - distance / search_radius
 
-            score = (
-                0.50 * shape_score
-                + 0.20 * motion_score
-                + 0.30 * proximity_score
-            )
+            if searching and motion_mask is not None:
+                score = 0.50 * shape_score + 0.50 * motion_score
+            else:
+                score = (
+                    0.50 * shape_score
+                    + 0.20 * motion_score
+                    + 0.30 * proximity_score
+                )
 
             valid_balls.append((score, cnt))
 
