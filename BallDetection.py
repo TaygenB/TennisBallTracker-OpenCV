@@ -2,11 +2,11 @@ import cv2
 from pathlib import Path
 import numpy as np
 
-h_lower = 28
-s_lower = 100
-v_lower = 80
+h_lower = 30
+s_lower = 110
+v_lower = 75
 
-h_upper = 65
+h_upper = 55
 s_upper = 255
 v_upper = 255
 
@@ -34,7 +34,7 @@ def Main():
         cv2.waitKey(0)  #Press any key to close
         cv2.destroyAllWindows()
 
-def BallDetection(org_img, return_position=False):
+def BallDetection(org_img, return_position=False, predicted_position=None):
     #Optionally return the ball centre for video tracking
 
     #Blur image to reduce noise
@@ -44,8 +44,8 @@ def BallDetection(org_img, return_position=False):
     #Create a binary mask for the tennis ball
     binary_mask = cv2.inRange(hsv_img, HSV_LOWER, HSV_UPPER)
     #Apply morphological operations to clean up the mask
-    kernel_open = np.ones((3, 3), np.uint8)
-    kernel_close = np.ones((5, 5), np.uint8)
+    kernel_open = np.ones((5, 5), np.uint8)
+    kernel_close = np.ones((15, 15), np.uint8)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel_open)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel_close)
     #Find contours in the binary mask
@@ -58,21 +58,33 @@ def BallDetection(org_img, return_position=False):
         area = cv2.contourArea(cnt)
         peri = cv2.arcLength(cnt, True)
 
-        if area < 250 or peri == 0:
+        if area < 100 or peri == 0:
             continue
 
         (bx, by), brad = cv2.minEnclosingCircle(cnt)
 
-        if brad < 4:
+        if brad < 6 and brad > 50:  #Ignore very small or very large blobs
             continue
 
         circularity = 4 * np.pi * area / peri**2
         fill_ratio = area / (np.pi * brad**2)
 
-        if circularity > 0.45 and fill_ratio > 0.65:
+        if circularity > 0.60 and fill_ratio > 0.3:
 
             #Score candidates based on their geometry
-            score = 0.6 * circularity + 0.4 * fill_ratio
+            shape_score = 0.6 * circularity + 0.4 * fill_ratio
+            if predicted_position is not None:
+                distance = np.hypot(
+                    bx - predicted_position[0],
+                    by - predicted_position[1]
+                )
+
+                proximity_score = 1 / (1 + distance / 50)
+
+                score = 0.4 * shape_score + 0.6 * proximity_score
+
+            else:
+                score = shape_score
             valid_balls.append((score, cnt))
 
     #Calculate frame center and draw crosshair

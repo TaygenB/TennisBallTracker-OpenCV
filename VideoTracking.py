@@ -24,6 +24,10 @@ def Main(source=VIDEO_FILE):
 
         #Store the most recent detected ball positions
         positions = deque(maxlen=30)
+        last_position = None
+        velocity = (0, 0)
+        missed_frames = 0
+
 
         while True:
             #Read the next frame
@@ -32,10 +36,43 @@ def Main(source=VIDEO_FILE):
                 print("Video ended or frame could not be read.")
                 break
 
+            predicted_position = None
+
+            if last_position is not None:
+                gap = missed_frames + 1
+
+                predicted_position = (
+                    last_position[0] + velocity[0] * gap,
+                    last_position[1] + velocity[1] * gap
+                )
+            
             #Reuse the existing ball detection algorithm
             frame, _, binary_mask, position = BallDetection(
-                frame, return_position=True
+                frame, return_position=True, predicted_position=predicted_position
             )
+
+            # Update position and velocity
+            if position is not None:
+
+                if last_position is not None:
+                    gap = missed_frames + 1
+
+                    velocity = (
+                        (position[0] - last_position[0]) / gap,
+                        (position[1] - last_position[1]) / gap
+                    )
+
+                last_position = position
+                missed_frames = 0
+
+            else:
+                missed_frames += 1
+
+                if missed_frames >= 5:
+                    last_position = None
+                    velocity = (0, 0)
+                    missed_frames = 0
+
             positions.append(position)
 
             #Draw the recent trajectory without joining missed detections
