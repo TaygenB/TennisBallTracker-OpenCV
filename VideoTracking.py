@@ -2,7 +2,6 @@ import argparse
 from collections import deque
 
 import cv2
-from matplotlib.pyplot import gray
 from BallDetection import BallDetection
 
 import numpy as np
@@ -11,7 +10,7 @@ REAR_CAM = 0
 FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 
-def Main(source=REAR_CAM):
+def Main(source=VIDEO_FILE):
     #Open the webcam or a saved video
     cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
@@ -80,7 +79,7 @@ def Main(source=REAR_CAM):
             else:
                 missed_frames += 1
 
-                if missed_frames >= 5:
+                if missed_frames >= 12:
                     last_position = None
                     velocity = (0, 0)
                     missed_frames = 0

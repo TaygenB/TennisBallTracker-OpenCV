@@ -44,9 +44,7 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
     #Create a binary mask for the tennis ball
     binary_mask = cv2.inRange(hsv_img, HSV_LOWER, HSV_UPPER)
     #Apply morphological operations to clean up the mask
-    #kernel_open = np.ones((3, 3), np.uint8)
     kernel_close = np.ones((3, 3), np.uint8)
-    #binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel_open)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel_close)
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -88,7 +86,17 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
                 )
 
                 if motion_score < 0.15:
-                    continue
+
+                    if predicted_position is None:
+                        continue
+
+                    distance = np.hypot(
+                        bx - predicted_position[0],
+                        by - predicted_position[1]
+                    )
+
+                    if distance > 25:
+                        continue
             
             #Score candidates based on their geometry
             shape_score = 0.6 * circularity + 0.4 * fill_ratio
@@ -109,8 +117,8 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
 
             score = (
                 0.50 * shape_score
-                + 0.35 * motion_score
-                + 0.15 * proximity_score
+                + 0.20 * motion_score
+                + 0.30 * proximity_score
             )
 
             valid_balls.append((score, cnt))
