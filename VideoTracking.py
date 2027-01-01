@@ -11,7 +11,7 @@ FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 MOTION_SCALE = 0.3
 
-def Main(source=VIDEO_FILE):
+def Main(source=VIDEO_FILE, use_roi=True):
     #Open the webcam or a saved video
     cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
@@ -28,6 +28,7 @@ def Main(source=VIDEO_FILE):
         #Store the most recent detected ball positions
         positions = deque(maxlen=30)
         last_position = None
+        last_radius = None
         velocity = (0, 0)
         missed_frames = 0
 
@@ -62,12 +63,9 @@ def Main(source=VIDEO_FILE):
             previous_small = gray_small
             search_radius = min(80 + missed_frames * 70, 270)
             #Reuse the existing ball detection algorithm
-            _, binary_mask, position, radius = DetectBall(
-                frame,
-                video_tracking=True,
-                predicted_position=predicted_position,
-                motion_mask=motion_mask,
-                search_radius=search_radius
+            binary_mask, position, radius = DetectInROI(
+                frame, predicted_position, motion_mask, search_radius,
+                last_radius=last_radius, use_roi=use_roi
             )
 
             #Confirm a moving candidate over three consecutive frames before tracking.
@@ -114,6 +112,7 @@ def Main(source=VIDEO_FILE):
                     )
 
                 last_position = position
+                last_radius = radius
                 missed_frames = 0
 
             else:
@@ -123,6 +122,7 @@ def Main(source=VIDEO_FILE):
 
                 if missed_frames >= 12:
                     last_position = None
+                    last_radius = None
                     velocity = (0, 0)
                     missed_frames = 0
                     confirmation_count = 0
@@ -172,6 +172,59 @@ def Main(source=VIDEO_FILE):
     finally:
         cap.release()
         cv2.destroyAllWindows()
+
+def DetectInROI(frame, predicted_position, motion_mask, search_radius,
+                last_radius=None, use_roi=True):
+    #Keep camera alignment full-frame; crop only the ball detector.
+    h, w = frame.shape[:2]
+
+    def detect_full_frame():
+        _, mask, position, radius = DetectBall(
+            frame, video_tracking=True, predicted_position=predicted_position,
+            motion_mask=motion_mask, search_radius=search_radius
+        )
+        return mask, position, radius
+
+    if not use_roi or predicted_position is None:
+        return detect_full_frame()
+
+    px, py = predicted_position
+    #Allow extra room for large nearby balls and morphology at crop edges.
+    padding = max(30, (last_radius or 0) + 8)
+    extent = search_radius + padding
+    x1 = max(0, int(np.floor(px - extent)))
+    y1 = max(0, int(np.floor(py - extent)))
+    x2 = min(w, int(np.ceil(px + extent)))
+    y2 = min(h, int(np.ceil(py + extent)))
+
+    if x1 >= x2 or y1 >= y2 or (x1 == 0 and y1 == 0 and x2 == w and y2 == h):
+        return detect_full_frame()
+
+    roi = frame[y1:y2, x1:x2]
+    roi_motion = None if motion_mask is None else motion_mask[y1:y2, x1:x2]
+    local_prediction = (px - x1, py - y1)
+
+    _, roi_mask, position, radius = DetectBall(
+        roi, video_tracking=True, predicted_position=local_prediction,
+        motion_mask=roi_motion, search_radius=search_radius
+    )
+
+    #Retry at full resolution if the ROI has no detection or the selected
+    #contour may have been clipped by an artificial crop boundary.
+    if position is None:
+        return detect_full_frame()
+
+    bx, by = position
+    edge_margin = radius + 3
+    if ((x1 > 0 and bx < edge_margin)
+            or (y1 > 0 and by < edge_margin)
+            or (x2 < w and roi.shape[1] - bx <= edge_margin)
+            or (y2 < h and roi.shape[0] - by <= edge_margin)):
+        return detect_full_frame()
+
+    binary_mask = np.zeros((h, w), dtype=np.uint8)
+    binary_mask[y1:y2, x1:x2] = roi_mask
+    return binary_mask, (bx + x1, by + y1), radius
 
 def GetMotionMask(previous_gray, gray, previous_small=None, gray_small=None):
 
@@ -239,10 +292,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Track a tennis ball in video.")
     parser.add_argument("source", nargs="?", default=None,
                         help="Camera index (0, 1, ...) or path to a video file")
+    parser.add_argument("--no-roi", action="store_true",
+                        help="Process the full frame for comparison.")
     args = parser.parse_args()
 
     if args.source is not None:
         source = int(args.source) if args.source.isdecimal() else args.source
-        Main(source)
+        Main(source, use_roi=not args.no_roi)
     else:
-        Main()
+        Main(use_roi=not args.no_roi)
