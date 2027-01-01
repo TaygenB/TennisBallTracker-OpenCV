@@ -70,22 +70,25 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
         if brad < min_radius:  #Ignore very small blobs
             continue
 
+        #Reject distant candidates before shape and motion analysis.
+        distance = 0
+        if predicted_position is not None:
+            distance = np.hypot(
+                bx - predicted_position[0],
+                by - predicted_position[1]
+            )
+            if distance > search_radius:
+                continue
+
         circularity = 4 * np.pi * area / peri**2
         fill_ratio = area / (np.pi * brad**2)
 
         min_circularity = 0.3
         min_fill_ratio = 0.3
 
-        if predicted_position is not None:
-
-            distance = np.hypot(
-                bx - predicted_position[0],
-                by - predicted_position[1]
-            )
-
-            if distance < 30:
-                min_circularity = 0.2
-                min_fill_ratio = 0.2
+        if predicted_position is not None and distance < 30:
+            min_circularity = 0.2
+            min_fill_ratio = 0.2
 
         if circularity > min_circularity and fill_ratio > min_fill_ratio:
 
@@ -110,11 +113,6 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
                     if predicted_position is None:
                         continue
 
-                    distance = np.hypot(
-                        bx - predicted_position[0],
-                        by - predicted_position[1]
-                    )
-
                     if distance > 30: #Ignore blobs that are far from the predicted position
                         continue
             
@@ -124,15 +122,6 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
             proximity_score = 0
 
             if predicted_position is not None:
-
-                distance = np.hypot(
-                    bx - predicted_position[0],
-                    by - predicted_position[1]
-                )
-
-                if distance > search_radius:
-                    continue
-
                 proximity_score = 1 - distance / search_radius
 
             if searching and motion_mask is not None:
