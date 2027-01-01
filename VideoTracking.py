@@ -11,7 +11,7 @@ FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 MOTION_SCALE = 0.3
 
-def Main(source=VIDEO_FILE, use_roi=True, use_opencl=True):
+def Main(source=REAR_CAM, use_roi=True, use_opencl=True):
     #OpenCL is optional; unsupported devices continue on the CPU.
     cv2.ocl.setUseOpenCL(bool(use_opencl and cv2.ocl.haveOpenCL()))
     if use_opencl and cv2.ocl.useOpenCL():

@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 
 h_lower = 28
-s_lower = 110
+s_lower = 70
 v_lower = 75
 
 h_upper = 55
