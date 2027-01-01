@@ -58,7 +58,7 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
         area = cv2.contourArea(cnt)
         peri = cv2.arcLength(cnt, True)
 
-        if area < 50 or peri == 0:
+        if area < 10 or peri == 0:
             continue
 
         (bx, by), brad = cv2.minEnclosingCircle(cnt)
@@ -69,7 +69,7 @@ def BallDetection(org_img, return_position=False, predicted_position=None, motio
         circularity = 4 * np.pi * area / peri**2
         fill_ratio = area / (np.pi * brad**2)
 
-        if circularity > 0.2 and fill_ratio > 0.3:
+        if circularity > 0.3 and fill_ratio > 0.3:
 
             motion_score = 0
             if motion_mask is not None:
