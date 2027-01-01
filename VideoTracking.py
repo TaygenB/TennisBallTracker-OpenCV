@@ -31,6 +31,8 @@ def Main(source=VIDEO_FILE):
         missed_frames = 0
 
         previous_gray = None
+        confirmation_count = 0
+        candidate_position = None
 
         while True:
             #Read the next frame
@@ -54,13 +56,45 @@ def Main(source=VIDEO_FILE):
             previous_gray = gray
             search_radius = min(80 + missed_frames * 70, 270)
             #Reuse the existing ball detection algorithm
+            raw_frame = frame
             frame, _, binary_mask, position = BallDetection(
                 frame.copy(),
                 return_position=True,
                 predicted_position=predicted_position,
                 motion_mask=motion_mask,
                 search_radius=search_radius
-)
+            )
+
+            #Confirm a moving candidate over three consecutive frames before tracking.
+            if last_position is None:
+                if position is not None and motion_mask is not None:
+                    if candidate_position is not None and np.hypot(
+                        position[0] - candidate_position[0],
+                        position[1] - candidate_position[1]
+                    ) <= 60:
+                        confirmation_count += 1
+                    else:
+                        confirmation_count = 1
+
+                    candidate_position = position
+
+                    if confirmation_count < 3:
+                        position = None
+                    else:
+                        confirmation_count = 0
+                        candidate_position = None
+                else:
+                    confirmation_count = 0
+                    candidate_position = None
+                    position = None
+
+                if position is None:
+                    #Do not display an unconfirmed candidate as a detected ball.
+                    frame = raw_frame.copy()
+                    h, w = frame.shape[:2]
+                    centre = (w // 2, h // 2)
+                    cv2.drawMarker(frame, centre, (250, 250, 250),
+                                   cv2.MARKER_CROSS, 40, 2)
 
             # Update position and velocity
             if position is not None:
@@ -77,12 +111,16 @@ def Main(source=VIDEO_FILE):
                 missed_frames = 0
 
             else:
-                missed_frames += 1
+                #Only count misses after a track has been established.
+                if last_position is not None:
+                    missed_frames += 1
 
                 if missed_frames >= 12:
                     last_position = None
                     velocity = (0, 0)
                     missed_frames = 0
+                    confirmation_count = 0
+                    candidate_position = None
 
             positions.append(position)
 
