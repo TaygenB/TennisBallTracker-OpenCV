@@ -2,13 +2,16 @@ import argparse
 from collections import deque
 
 import cv2
+from matplotlib.pyplot import gray
 from BallDetection import BallDetection
+
+import numpy as np
 
 REAR_CAM = 0
 FRONT_CAM = 1
 VIDEO_FILE = "Images/test.mp4"
 
-def Main(source=VIDEO_FILE):
+def Main(source=REAR_CAM):
     #Open the webcam or a saved video
     cap = cv2.VideoCapture(source, cv2.CAP_MSMF)
     try:
@@ -28,6 +31,7 @@ def Main(source=VIDEO_FILE):
         velocity = (0, 0)
         missed_frames = 0
 
+        previous_gray = None
 
         while True:
             #Read the next frame
@@ -45,11 +49,19 @@ def Main(source=VIDEO_FILE):
                     last_position[0] + velocity[0] * gap,
                     last_position[1] + velocity[1] * gap
                 )
-            
+
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            motion_mask = GetMotionMask(previous_gray, gray)
+            previous_gray = gray
+            search_radius = 80 + missed_frames * 70
             #Reuse the existing ball detection algorithm
             frame, _, binary_mask, position = BallDetection(
-                frame, return_position=True, predicted_position=predicted_position
-            )
+                frame.copy(),
+                return_position=True,
+                predicted_position=predicted_position,
+                motion_mask=motion_mask,
+                search_radius=search_radius
+)
 
             # Update position and velocity
             if position is not None:
@@ -118,6 +130,64 @@ def Main(source=VIDEO_FILE):
         cap.release()
         cv2.destroyAllWindows()
 
+def GetMotionMask(previous_gray, gray):
+
+    if previous_gray is None:
+        return None
+
+    scale = 0.4
+
+    old = cv2.resize(
+        previous_gray, None, fx=scale, fy=scale
+    )
+    new = cv2.resize(
+        gray, None, fx=scale, fy=scale
+    )
+
+    points = cv2.goodFeaturesToTrack(
+        old, 300, 0.01, 8
+    )
+
+    if points is None:
+        return None
+
+    new_points, status, _ = cv2.calcOpticalFlowPyrLK(
+        old, new, points, None
+    )
+
+    if new_points is None or status is None:
+        return None
+
+    good_old = points[status.ravel() == 1]
+    good_new = new_points[status.ravel() == 1]
+
+    if len(good_old) < 12:
+        return None
+
+    matrix, inliers = cv2.estimateAffinePartial2D(
+        good_old, good_new,
+        method=cv2.RANSAC,
+        ransacReprojThreshold=2
+    )
+
+    if matrix is None or inliers is None:
+        return None
+
+    if inliers.sum() < 12 or inliers.mean() < 0.55:
+        return None
+
+    matrix[:, 2] /= scale
+
+    aligned = cv2.warpAffine(
+        previous_gray,
+        matrix,
+        (gray.shape[1], gray.shape[0]),
+        borderMode=cv2.BORDER_REPLICATE
+    )
+
+    difference = cv2.absdiff(gray, aligned)
+
+    return difference > 18
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Track a tennis ball in video.")

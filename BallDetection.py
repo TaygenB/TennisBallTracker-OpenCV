@@ -34,7 +34,7 @@ def Main():
         cv2.waitKey(0)  #Press any key to close
         cv2.destroyAllWindows()
 
-def BallDetection(org_img, return_position=False, predicted_position=None):
+def BallDetection(org_img, return_position=False, predicted_position=None, motion_mask=None, search_radius=80):
     #Optionally return the ball centre for video tracking
 
     #Blur image to reduce noise
@@ -44,9 +44,9 @@ def BallDetection(org_img, return_position=False, predicted_position=None):
     #Create a binary mask for the tennis ball
     binary_mask = cv2.inRange(hsv_img, HSV_LOWER, HSV_UPPER)
     #Apply morphological operations to clean up the mask
-    kernel_open = np.ones((5, 5), np.uint8)
-    kernel_close = np.ones((15, 15), np.uint8)
-    binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel_open)
+    #kernel_open = np.ones((3, 3), np.uint8)
+    kernel_close = np.ones((3, 3), np.uint8)
+    #binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, kernel_open)
     binary_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_CLOSE, kernel_close)
     #Find contours in the binary mask
     blobs, _ = cv2.findContours(binary_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -58,33 +58,61 @@ def BallDetection(org_img, return_position=False, predicted_position=None):
         area = cv2.contourArea(cnt)
         peri = cv2.arcLength(cnt, True)
 
-        if area < 100 or peri == 0:
+        if area < 50 or peri == 0:
             continue
 
         (bx, by), brad = cv2.minEnclosingCircle(cnt)
 
-        if brad < 6 and brad > 50:  #Ignore very small or very large blobs
+        if brad < 2:  #Ignore very small blobs
             continue
 
         circularity = 4 * np.pi * area / peri**2
         fill_ratio = area / (np.pi * brad**2)
 
-        if circularity > 0.60 and fill_ratio > 0.3:
+        if circularity > 0.2 and fill_ratio > 0.3:
 
+            motion_score = 0
+            if motion_mask is not None:
+
+                x, y, w, h = cv2.boundingRect(cnt)
+                contour_mask = np.zeros((h, w), np.uint8)
+                cv2.drawContours(
+                    contour_mask,
+                    [cnt - np.array([[[x, y]]])],
+                    -1, 1, -1
+                )
+
+                region = motion_mask[y:y+h, x:x+w]
+                motion_score = np.mean(
+                    region[contour_mask != 0]
+                )
+
+                if motion_score < 0.15:
+                    continue
+            
             #Score candidates based on their geometry
             shape_score = 0.6 * circularity + 0.4 * fill_ratio
+
+            proximity_score = 0
+
             if predicted_position is not None:
+
                 distance = np.hypot(
                     bx - predicted_position[0],
                     by - predicted_position[1]
                 )
 
-                proximity_score = 1 / (1 + distance / 50)
+                if distance > search_radius:
+                    continue
 
-                score = 0.4 * shape_score + 0.6 * proximity_score
+                proximity_score = 1 - distance / search_radius
 
-            else:
-                score = shape_score
+            score = (
+                0.50 * shape_score
+                + 0.35 * motion_score
+                + 0.15 * proximity_score
+            )
+
             valid_balls.append((score, cnt))
 
     #Calculate frame center and draw crosshair
